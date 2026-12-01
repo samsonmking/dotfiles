@@ -531,13 +531,6 @@ require("conform").setup({
     javascript = { "oxfmt" },
     javascriptreact = { "oxfmt" },
   },
-  formatters = {
-    oxfmt = {
-      command = "oxfmt",
-      args = { "--write", "$FILENAME" },
-      stdin = false,
-    },
-  },
 })
 vim.keymap.set("n", "<leader>f", function()
   require("conform").format({ async = true })

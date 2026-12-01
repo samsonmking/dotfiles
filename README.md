@@ -53,7 +53,8 @@ Conform formats supported buffers on save and falls back to LSP formatting when 
 | Python | `ruff_organize_imports`, then `ruff_format` |
 | JavaScript and TypeScript | `oxfmt` |
 
-Use `<leader>f` to format the current buffer manually. `ruff` and `oxfmt` must be available on `$PATH` when working with their corresponding languages.
+Use `<leader>f` to format the current buffer manually. `ruff` must be on `$PATH`.
+Conform looks for `oxfmt` in the project's `node_modules/.bin` first, then on `$PATH`.
 
 ### Navigation and search
 
