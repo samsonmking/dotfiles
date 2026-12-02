@@ -162,7 +162,9 @@ In the update review buffer, use `:write` to apply the selected updates or `:qui
 
 ## Herdr
 
-Run `./setup.sh herdr` to install Herdr if missing and link the configuration. Setup validates the config against the installed Herdr. The full set of keybindings requires Herdr 0.8.2 or newer. Setup installs `jq` with apt-get or dnf if needed. It moves an existing regular config file to `~/.config/herdr/config.toml.backup`, replacing any previous backup. The linked config keeps background version and manifest checks disabled. Apply the config to a running session with `herdr server reload-config`.
+Run `./setup.sh herdr` to install Herdr if missing and link the configuration. Setup validates the config against the installed Herdr. The full set of keybindings requires Herdr 0.8.2 or newer. Setup installs `jq` with apt-get or dnf if needed. It moves an existing regular config file to `~/.config/herdr/config.toml.backup`, replacing any previous backup. The config keeps background version and manifest checks disabled. Apply the config to a running session with `herdr server reload-config`.
+
+In dev-in-docker, run `./setup.sh herdr --copy-config` in your startup hook. The installer can update the local `config.toml` without writing through a symlink to the repository. Setup links `navigate.sh` and backs up a differing regular config to `config.toml.backup`. To replace an existing config symlink, run the command in the current container before rebuilding. Rerun the command after you edit the repo config.
 
 If you previously used the `nvim-herdr-navigator` plugin, open a new Neovim session and run `:PackDelete nvim-herdr-navigator` to remove the old checkout.
 
@@ -283,6 +285,7 @@ Available commands:
 
 | Command | Description |
 | --- | --- |
+| `./setup.sh herdr [--copy-config]` | Install Herdr if missing and apply the configuration |
 | `./setup.sh nvim [--update]` | Install or update Neovim, tree-sitter CLI, pinned fzf, native plugins, and links |
 | `./setup.sh tmux` | Install tmux and TPM, link the configuration, and install configured plugins |
 | `./setup.sh bash` | Configure `~/.bashrc.d` loading and link Bash files |

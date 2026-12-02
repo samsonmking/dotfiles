@@ -10,6 +10,7 @@ show_help() {
     echo ""
     echo "Available commands:"
     echo "  herdr             - Install Herdr if missing and link config and pane navigation"
+    echo "                      --copy-config  Copy the config file and link pane navigation"
     echo "  tmux              - Install tmux, TPM, and configured plugins"
     echo "  nvim              - Install Neovim"
     echo "                      Options:"
@@ -40,6 +41,7 @@ ensure_stow() {
 # Create symlinks using stow
 create_symlinks() {
     local package=$1
+    shift
     echo "Creating symlinks for $package..."
     
     # Ensure stow is installed
@@ -55,7 +57,7 @@ create_symlinks() {
     esac
     
     # Use stow to create symlinks
-    stow -R -v -d "$SCRIPT_DIR" -t "$HOME" "$package"
+    stow -R -v -d "$SCRIPT_DIR" -t "$HOME" "$@" "$package"
     echo "Symlinks created successfully for $package"
 }
 
@@ -307,8 +309,51 @@ node_setup() {
     echo "Node.js setup complete!"
 }
 
+copy_herdr_config() (
+    local source=$1 config=$2
+    local temporary_config temporary_backup=
+
+    if [ -L "$HOME/.config" ] || [ -L "${config%/*}" ]; then
+        printf 'Cannot copy the Herdr config through a directory symlink: %s\n' "${config%/*}" >&2
+        return 1
+    fi
+    if [ -L "$config" ]; then
+        if [ ! "$config" -ef "$source" ]; then
+            printf 'Cannot replace the Herdr config symlink: %s points outside this package.\n' "$config" >&2
+            return 1
+        fi
+    elif [ -e "$config" ] && [ ! -f "$config" ]; then
+        printf 'Cannot replace the Herdr config: %s must be a regular file.\n' "$config" >&2
+        return 1
+    elif [ -f "$config" ] && cmp -s -- "$source" "$config"; then
+        return 0
+    fi
+
+    # Write the new config in the same directory so the rename replaces the link itself.
+    temporary_config=$(mktemp -- "$config.XXXXXX")
+    trap 'rm -f -- "$temporary_config" "$temporary_backup"' EXIT
+    install -m 0644 -- "$source" "$temporary_config"
+
+    if [ -f "$config" ] && [ ! -L "$config" ]; then
+        temporary_backup=$(mktemp -- "$config.backup.XXXXXX")
+        cp -pT -- "$config" "$temporary_backup"
+        mv -fT -- "$temporary_backup" "$config.backup"
+        printf 'Backed up the existing Herdr config to %s.\n' "$config.backup"
+    fi
+
+    mv -fT -- "$temporary_config" "$config"
+    printf 'Copied the Herdr config to %s.\n' "$config"
+)
+
 herdr_setup() {
     local backup config="$HOME/.config/herdr/config.toml"
+    local source="$SCRIPT_DIR/herdr/.config/herdr/config.toml"
+    local option="${1:-}"
+
+    if [ "$#" -gt 1 ] || { [ -n "$option" ] && [ "$option" != "--copy-config" ]; }; then
+        echo "Usage: ./setup.sh herdr [--copy-config]" >&2
+        return 1
+    fi
 
     if ! command -v herdr >/dev/null 2>&1; then
         if [ ! -x "$HOME/.local/bin/herdr" ]; then
@@ -326,7 +371,7 @@ herdr_setup() {
             return 1
         fi
     fi
-    if ! HERDR_CONFIG_PATH="$SCRIPT_DIR/herdr/.config/herdr/config.toml" herdr config check; then
+    if ! HERDR_CONFIG_PATH="$source" herdr config check; then
         echo "Herdr could not validate the config. The full keybinding set requires Herdr 0.8.2 or newer." >&2
         return 1
     fi
@@ -346,6 +391,12 @@ herdr_setup() {
 
     # Keep the Herdr config directory real so Stow links the individual files.
     mkdir -p "$HOME/.config/herdr"
+    if [ "$option" = "--copy-config" ]; then
+        create_symlinks herdr --no-folding '--ignore=(^|/)\.config/herdr/config\.toml'
+        copy_herdr_config "$source" "$config"
+        return
+    fi
+
     if [ -f "$config" ] && [ ! -L "$config" ]; then
         ensure_stow
         backup="$config.backup"
@@ -608,7 +659,7 @@ terminal_colors_setup() {
 # Main execution
 case "$1" in
     herdr)
-        herdr_setup
+        herdr_setup "${@:2}"
         ;;
     tmux)
         tmux_setup
